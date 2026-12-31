@@ -29,7 +29,7 @@ type SummaryData = permission.SummaryPageData
 					<dt class="font-medium">{{ .Labels.T("summary.added") }}</dt>
 					<dd class="mt-1 flex flex-wrap gap-1">
 						@foreach(.Change.Added as value)
-							{!! components.Badge(components.BadgeProps{Label: value}) !!}
+							{!! components.Badge(components.BadgeProps{Label: .Label(value)}) !!}
 						@endforeach
 					</dd>
 				</div>
@@ -39,7 +39,7 @@ type SummaryData = permission.SummaryPageData
 					<dt class="font-medium">{{ .Labels.T("summary.removed") }}</dt>
 					<dd class="mt-1 flex flex-wrap gap-1">
 						@foreach(.Change.Removed as value)
-							{!! components.Badge(components.BadgeProps{Label: value, Variant: "destructive"}) !!}
+							{!! components.Badge(components.BadgeProps{Label: .Label(value), Variant: "destructive"}) !!}
 						@endforeach
 					</dd>
 				</div>

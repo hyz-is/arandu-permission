@@ -10,6 +10,34 @@ a release is corrected by another release and never by moving a tag.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-31
+
+### Added
+
+- `Config.People`, `func(ctx context.Context, actor security.Subject, userIDs
+  []string) (map[string]Person, error)`: the read that names the people on a
+  screen. It is optional and asked once per screen, after the policy answered.
+  The people list, a person's screen, a group's members and the summary of a
+  change of members draw the name with the e-mail under it; somebody the
+  application does not name keeps the identifier, and an error is logged and
+  draws identifiers.
+- `Person` and `People`, with `People.Label`, `People.Detail` and
+  `People.Named`, and a `People` field on `MembersPageData`, `MemberPageData`,
+  `GroupPageData` and `SummaryPageData`.
+- `SummaryPageData.Label`, what a person reads in place of one value of the
+  change.
+- The lines `catalogue.empty_title`, `catalogue.empty_message` and
+  `members.search_placeholder`, in `en` and `pt-BR`.
+
+### Fixed
+
+- The summary shown before a bulk write named each permission by its
+  identifier, whatever label the application's catalogue gave it. It now reads
+  the label, as every other screen does.
+- An empty catalogue was described in English in every language.
+- The search of the people screen promised to find a name, and it narrows by
+  identifier only. Its placeholder now says so.
+
 ## [0.13.3] - 2026-11-21
 
 ### Added

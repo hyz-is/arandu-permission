@@ -54,7 +54,9 @@
     "catalogue": {
         "title": "Permissões",
         "lead": "Todas as permissões que esta aplicação declara, e os grupos que as carregam.",
-        "nobody": "Nenhum grupo carrega esta"
+        "nobody": "Nenhum grupo carrega esta",
+        "empty_title": "Nenhuma permissão declarada",
+        "empty_message": "A aplicação entregou um catálogo vazio a este módulo."
     },
     "matrix": {
         "title": "Grupos e permissões",
@@ -86,6 +88,7 @@
         "title": "Pessoas",
         "lead": "Todo mundo sobre quem este painel gravou algo: em um grupo, ou carregando algo por conta própria.",
         "all_groups": "Todos os grupos",
+        "search_placeholder": "identificador",
         "direct_count": "diretas",
         "empty_title": "Ninguém ainda",
         "empty_message": "Nenhum grupo tem membro e nada foi dado diretamente a ninguém.",

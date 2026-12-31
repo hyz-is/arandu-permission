@@ -59,6 +59,7 @@ import (
 	"github.com/arandu-io/hesape/auth"
 	"github.com/arandu-io/hesape/database/migrations"
 	"github.com/arandu-io/hesape/database/schema"
+	"github.com/arandu-io/hesape/log"
 	"github.com/arandu-io/hesape/translation"
 	hview "github.com/arandu-io/hesape/view"
 )
@@ -386,6 +387,8 @@ type GroupPageData struct {
 	Sections []ActionSection
 	// Members are who is in the group.
 	Members []string
+	// People names the people on this screen, from Config.People.
+	People People
 }
 
 // CataloguePageData is every action the application declares, by domain, and
@@ -442,6 +445,9 @@ type SummaryPageData struct {
 	// Fields are the values the confirmation resubmits, so that approving the
 	// summary sends the same request that produced it.
 	Fields []string
+	// People names the people a change of members is about, from
+	// Config.People.
+	People People
 
 	// token is the CSRF token issued for the request that drew the fragment.
 	// It is unexported so it never travels in the values a client that draws
@@ -452,6 +458,15 @@ type SummaryPageData struct {
 // CSRFToken is what @csrf writes into the confirmation form: the token the
 // middleware that protects forms issued for the request this fragment answers.
 func (s SummaryPageData) CSRFToken() string { return s.token }
+
+// Label is what a person reads in place of one value of the change: the
+// permission's label, or who the member is.
+func (s SummaryPageData) Label(value string) string {
+	if s.Kind == kindMembers {
+		return s.People.Label(value)
+	}
+	return s.Labels.Action(security.Action(value))
+}
 
 // MembersPageData is the listing of everybody this module has written a row
 // about.
@@ -470,6 +485,8 @@ type MembersPageData struct {
 	// Members are the rows, and Next is the cursor of the following page.
 	Members []MemberRef
 	Next    string
+	// People names the people on this screen, from Config.People.
+	People People
 	// Cursor is the cursor this page was read from, and empty on the first. A
 	// first page with no Next holds the whole list, which is when the table can
 	// say how many people there are.
@@ -484,6 +501,8 @@ type MemberPageData struct {
 	Prefix    string
 	Labels    Labels
 	Effective Effective
+	// People names the person on this screen, from Config.People.
+	People People
 	// Sections are every action of the catalogue, by domain, each saying
 	// whether this person carries it in their own right.
 	//
@@ -569,6 +588,7 @@ func (m *Module) show(ctx *fhttp.Context) error {
 		Description: record.Description,
 		Sections:    m.sections(held),
 		Members:     members,
+		People:      m.people(ctx, actor, members),
 	})
 }
 
@@ -621,6 +641,10 @@ func (m *Module) summary(ctx *fhttp.Context) error {
 	if err != nil {
 		return m.answer(ctx, err)
 	}
+	var people People
+	if kind == kindMembers {
+		people = m.people(ctx, actor, append(append([]string(nil), change.Added...), change.Removed...))
+	}
 
 	return ctx.Fragment(stdhttp.StatusOK, ViewSummary, SummaryPageData{
 		Prefix: m.cfg.Prefix,
@@ -630,6 +654,7 @@ func (m *Module) summary(ctx *fhttp.Context) error {
 		Kind:   kind,
 		Change: change,
 		Fields: fields,
+		People: people,
 		token:  m.token(ctx),
 	})
 }
@@ -716,6 +741,11 @@ func (m *Module) members(ctx *fhttp.Context) error {
 		return m.answer(ctx, err)
 	}
 
+	ids := make([]string, 0, len(page.Items))
+	for _, member := range page.Items {
+		ids = append(ids, member.UserID)
+	}
+
 	labels := m.Labels(m.locale(ctx.Request))
 	return ctx.View(ViewMembers, MembersPageData{
 		Page:    m.page(ctx, labels.T("members.title")),
@@ -726,6 +756,7 @@ func (m *Module) members(ctx *fhttp.Context) error {
 		Groups:  groups.Items,
 		Members: page.Items,
 		Next:    page.Next,
+		People:  m.people(ctx, actor, ids),
 		Cursor:  ctx.Query("cursor"),
 	})
 }
@@ -750,6 +781,7 @@ func (m *Module) member(ctx *fhttp.Context) error {
 		Prefix:    m.cfg.Prefix,
 		Labels:    labels,
 		Effective: effective,
+		People:    m.people(ctx, actor, []string{userID}),
 		Sections:  m.sections(own),
 	})
 }
@@ -790,6 +822,25 @@ func (m *Module) grantDirect(ctx *fhttp.Context) error {
 		return m.answer(ctx, err)
 	}
 	return ctx.Redirect(m.cfg.Prefix + "/users/" + userID)
+}
+
+// people asks the application who these identifiers belong to.
+//
+// It is called after the service answered, so the policy has already let the
+// actor read every identifier in the list. A failure is logged and answered
+// with nobody: the screen then draws identifiers, which is what it draws when
+// the application names no one.
+func (m *Module) people(ctx *fhttp.Context, actor security.Subject, userIDs []string) People {
+	if m.cfg.People == nil || len(userIDs) == 0 {
+		return nil
+	}
+	people, err := m.cfg.People(ctx.Ctx(), actor, userIDs)
+	if err != nil {
+		log.For(ctx.Ctx()).Warn("permission: reading the names of the people on a screen failed, so it draws identifiers",
+			"count", len(userIDs), "error", err)
+		return nil
+	}
+	return people
 }
 
 // sections is the whole catalogue by domain, each action saying whether it is

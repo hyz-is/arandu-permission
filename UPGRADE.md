@@ -2,6 +2,46 @@
 
 ## Unreleased
 
+## v0.14.0
+
+Nothing breaks: `apidiff` against `v0.13.3` reports additions only, and there is
+no migration. Names and permission labels are drawn by the published views, so an
+application does two things to have them.
+
+### 1. Hand the read of the names to `Config.People`
+
+```go
+People: func(ctx context.Context, actor security.Subject, userIDs []string) (map[string]permission.Person, error)
+```
+
+The map is keyed by identifier, and `Person` is `Name` and `Email`. Without it
+the screens draw identifiers, as before.
+
+### 2. Republish the views, or bring the lines across
+
+```sh
+aru vendor:publish --tag=view
+aru vendor:publish --tag=view --apply
+aru view:build
+```
+
+In a view the project edited, the changes are:
+
+| view | replace | with |
+| --- | --- | --- |
+| `matrix/summary` | `Label: value` (twice) | `Label: .Label(value)` |
+| `users/index` | the cell that links `person.UserID` | `{HTML: personCell(data, person.UserID)}`, with `personCell` and `personColumn` copied from the release |
+| `users/index` | `control.search_placeholder` | `members.search_placeholder` |
+| `users/show` | `.Effective.UserID` as the only name | `.People.Label(.Effective.UserID)` and `.People.Detail(.Effective.UserID)` |
+| `groups/show` | `{{ member }}` as the text of the link | `{{ .People.Label(member) }}`, with `{{ .People.Detail(member) }}` under it |
+| `catalogue/index` | the two English sentences of the empty state | `catalogue.empty_title` and `catalogue.empty_message` |
+
+A view left as it is keeps compiling and keeps drawing identifiers.
+
+An action drawn as its identifier on the catalogue screen has no line in the
+application's catalogue: write `permission.action.<action>` and
+`permission.domain.<domain>` for it, including the actions of other modules.
+
 ## v0.13.3
 
 Nothing to change in the code that wires the module. `permission:grant` with no

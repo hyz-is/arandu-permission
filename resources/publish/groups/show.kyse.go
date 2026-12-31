@@ -139,7 +139,16 @@ type ShowData = permission.GroupPageData
 			<ul class="grid gap-2">
 				@foreach(.Members as member)
 					<li class="flex items-center justify-between gap-3">
-						<a class="font-mono text-xs hover:underline" href="{{ .Prefix }}/users/{{ member }}">{{ member }}</a>
+						<span class="flex min-w-0 flex-col">
+							@if(.People.Named(member))
+								<a class="text-sm hover:underline" href="{{ .Prefix }}/users/{{ member }}">{{ .People.Label(member) }}</a>
+							@else
+								<a class="font-mono text-xs hover:underline" href="{{ .Prefix }}/users/{{ member }}">{{ member }}</a>
+							@endif
+							@if(.People.Detail(member) != "")
+								<span class="text-muted-foreground text-xs">{{ .People.Detail(member) }}</span>
+							@endif
+						</span>
 						<label class="text-muted-foreground flex items-center gap-2 text-xs">
 							<input type="checkbox" name="value" value="{{ member }}" checked>
 							{{ .Labels.T("control.keep") }}

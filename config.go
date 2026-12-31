@@ -115,6 +115,22 @@ type Config struct {
 	// drawn escaped, as every field of the page is.
 	AccountName func(ctx context.Context, subject security.Subject) string
 
+	// People answers who the identifiers on a screen belong to, so the panel
+	// draws a name and an e-mail where it only knows an identifier.
+	//
+	// It is optional. This package writes rows about people and does not own the
+	// table they are in, so with it nil every screen names a person by the
+	// identifier the application stored. It is asked once per screen with every
+	// identifier that screen draws, never once per row, and only after the
+	// policy let the actor read them. The actor is who is reading: the read is
+	// the application's own, so its tenant and its authorization are too.
+	//
+	// An identifier missing from the answer is drawn as itself. An error is
+	// logged and the whole screen falls back to identifiers, because a panel
+	// that administers access has to keep working while names cannot be read.
+	// What it answers is drawn escaped.
+	People func(ctx context.Context, actor security.Subject, userIDs []string) (map[string]Person, error)
+
 	// CacheSize is how many resolved subjects one process remembers. Zero means
 	// DefaultCacheSize. It bounds memory and nothing else: the remembered
 	// answer is only used while the tenant's token is unchanged, so forgetting

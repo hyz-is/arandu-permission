@@ -20,6 +20,12 @@ type ShowData = permission.MemberPageData
 	<div class="flex flex-wrap items-start justify-between gap-4">
 		<div>
 			<h1 class="text-2xl font-semibold tracking-tight">{{ .Labels.T("member.title") }}</h1>
+			@if(.People.Named(.Effective.UserID))
+				<p class="mt-1 text-sm font-medium">{{ .People.Label(.Effective.UserID) }}</p>
+			@endif
+			@if(.People.Detail(.Effective.UserID) != "")
+				<p class="text-muted-foreground text-sm">{{ .People.Detail(.Effective.UserID) }}</p>
+			@endif
 			<p class="text-muted-foreground mt-1 font-mono text-xs">{{ .Effective.UserID }}</p>
 		</div>
 		<a class="btn" data-variant="outline" data-size="sm" href="{{ .Prefix }}/groups">{{ .Labels.T("groups.title") }}</a>

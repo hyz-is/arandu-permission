@@ -137,11 +137,38 @@ name of its own, and nothing in the wiring passes one.
 | `PageSize` | no | how many records one page answers with. Defaults to 25, refused above 200. |
 | `CacheSize` | no | how many resolved subjects one process remembers. Defaults to 4096. It bounds memory and nothing else. |
 | `Translator` | no | the application's own catalogue, asked before the sentences this package ships. |
+| `AccountName` | no | the name of the person signed in, which the application's layout draws. |
+| `People` | no | the name and the e-mail of the people on a screen. See [Names instead of identifiers](#names-instead-of-identifiers). |
 | `Listeners` | no | told what changed, once it has changed. |
 
 `New` returns an error rather than starting half-wired, so a setting that
 cannot work fails where it is written instead of on the first request that
 needed it.
+
+### Names instead of identifiers
+
+This package writes rows about people and does not own the table they are in, so
+by default a screen names a person by the identifier the application stored.
+`Config.People` hands it the read that names them:
+
+```go
+	People: func(ctx context.Context, actor security.Subject, ids []string) (map[string]permission.Person, error) {
+		users, err := accounts.ByIDs(ctx, actor, ids) // your own read, authorized as actor
+		if err != nil {
+			return nil, err
+		}
+		people := make(map[string]permission.Person, len(users))
+		for _, user := range users {
+			people[user.ID] = permission.Person{Name: user.Name, Email: user.Email}
+		}
+		return people, nil
+	},
+```
+
+It is asked once per screen with every identifier the screen draws, after the
+policy let the actor read them. Somebody missing from the answer is drawn by
+identifier, and an error is logged and draws the whole screen with identifiers.
+The search on the people screen still narrows by identifier.
 
 ## Routes
 
@@ -290,7 +317,10 @@ this one is the floor under it, so what is not overridden keeps coming from here
 The label of an action is derived from the action and resolved when the page is
 drawn. An action nobody has written a sentence for reads as its identifier, which
 is the better answer for an application's own actions: the identifier is what its
-developers named it.
+developers named it. The actions of another
+module are the same case: the application writes `permission.action.<action>` and
+`permission.domain.<domain>` for every module whose actions it splices in, or the
+panel draws their identifiers.
 
 ## Events
 

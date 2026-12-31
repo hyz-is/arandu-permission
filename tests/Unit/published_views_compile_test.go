@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -101,25 +102,145 @@ func TestEveryPublishedViewCompiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The layout every screen extends and a program that draws the screens,
+	// which are what the application has and this package does not.
+	for name, body := range map[string]string{
+		"resources/views/layouts/app.kyse.go": drawnLayout,
+		"draw/main.go":                        drawProgram,
+	} {
+		target := filepath.Join(project, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(target, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
 	inProject(t, project, "the published views do not compile with "+viewCompiler+", so no application that publishes them can build",
 		"go", "run", viewCompiler, "view:build")
 	inProject(t, project, "the views "+viewCompiler+" compiled do not build against this package",
 		"go", "build", "./...")
+
+	// The screens as a person reads them: somebody the application named by
+	// name and e-mail, somebody it did not by identifier, and a permission by
+	// the label of the application's catalogue.
+	screens := strings.Split(inProject(t, project, "the compiled views do not draw", "go", "run", "./draw"), "=====")
+	if len(screens) != 5 {
+		t.Fatalf("the program drew %d screens, want 5", len(screens))
+	}
+	for i, screen := range []struct {
+		name          string
+		wants, avoids []string
+	}{
+		{"users/index", []string{"Maria &lt;Souza&gt;", "maria@example.com", "id-unknown", ">Pessoa<", `placeholder="identificador"`}, []string{">id-maria<", "Maria <Souza>"}},
+		{"users/show", []string{"Maria &lt;Souza&gt;", "maria@example.com", "id-maria"}, nil},
+		{"groups/show", []string{"Maria &lt;Souza&gt;", "maria@example.com", ">id-unknown<"}, []string{">id-maria<"}},
+		{"matrix/summary of permissions", []string{"Excluir uma fatura"}, []string{">invoice.delete<"}},
+		{"matrix/summary of members", []string{"Maria &lt;Souza&gt;"}, []string{">id-maria<"}},
+	} {
+		// The markup as text, without the indentation around what it says.
+		markup := aroundTags.ReplaceAllString(screens[i], "$1$2")
+		for _, want := range screen.wants {
+			if !strings.Contains(markup, want) {
+				t.Errorf("%s does not draw %q:\n%s", screen.name, want, screens[i])
+			}
+		}
+		for _, avoid := range screen.avoids {
+			if strings.Contains(markup, avoid) {
+				t.Errorf("%s draws %q:\n%s", screen.name, avoid, screens[i])
+			}
+		}
+	}
 }
 
+// aroundTags is the space between a tag and the text beside it.
+var aroundTags = regexp.MustCompile(`(>)\s+|\s+(<)`)
+
+// drawnLayout is the least an application's layout is: the section the screens
+// fill.
+const drawnLayout = `//go:build kyse
+
+package layouts
+
+@go
+@endgo
+
+<main>
+@yield('content')
+</main>
+`
+
+// drawProgram draws the screens that name a person or a permission, separated
+// by a line of its own, from the data the handlers hand them.
+const drawProgram = `package main
+
+import (
+	"fmt"
+	"os"
+	"time"
+
+	"github.com/arandu-io/framework/data"
+	"github.com/arandu-io/framework/security"
+	"github.com/arandu-io/hesape/translation"
+	"github.com/arandu-io/hesape/view"
+
+	permission "github.com/hyz-is/arandu-permission"
+
+	_ "example.com/application/storage/framework/views/layouts"
+	_ "example.com/application/storage/framework/views/modules/permission/groups"
+	_ "example.com/application/storage/framework/views/modules/permission/matrix"
+	_ "example.com/application/storage/framework/views/modules/permission/users"
+)
+
+func main() {
+	words := translation.New(nil, "pt-BR", "pt-BR")
+	words.AddLines(map[string]string{permission.ActionKeyPrefix + "invoice.delete": "Excluir uma fatura"}, "pt-BR", "")
+	module, err := permission.New(permission.Config{
+		Tenant:     "acme",
+		Actions:    append(permission.Actions(), "invoice.delete"),
+		Translator: words,
+	}, data.Wrap(nil, data.DialectSQLite), security.NewSessionStore([]byte("0123456789abcdef0123456789abcdef"), time.Hour, false, security.NewMemoryBackend()), nil)
+	if err != nil {
+		panic(err)
+	}
+	labels := module.Labels("pt-BR")
+	people := permission.People{"id-maria": {Name: "Maria <Souza>", Email: "maria@example.com"}}
+	for i, screen := range []struct {
+		name string
+		data any
+	}{
+		{permission.ViewMembers, permission.MembersPageData{Labels: labels, People: people, Members: []permission.MemberRef{{UserID: "id-maria"}, {UserID: "id-unknown"}}}},
+		{permission.ViewMember, permission.MemberPageData{Labels: labels, People: people, Effective: permission.Effective{UserID: "id-maria"}}},
+		{permission.ViewGroupsShow, permission.GroupPageData{Labels: labels, People: people, Members: []string{"id-maria", "id-unknown"}}},
+		{permission.ViewSummary, permission.SummaryPageData{Labels: labels, Kind: "actions", Change: permission.Change{Added: []string{"invoice.delete"}}}},
+		{permission.ViewSummary, permission.SummaryPageData{Labels: labels, People: people, Kind: "members", Change: permission.Change{Removed: []string{"id-maria"}}}},
+	} {
+		if i > 0 {
+			fmt.Println("=====")
+		}
+		if err := view.Include(os.Stdout, screen.name, screen.data); err != nil {
+			panic(err)
+		}
+	}
+}
+`
+
 // inProject runs one command in the scratch project, outside any workspace,
-// and fails with what it printed.
+// fails with what it printed, and answers with it.
 //
 // -mod=mod lets the go command fill in the requirements the application's
 // go.mod leaves to this package's, which is what an application's own `go mod
 // tidy` would have written.
-func inProject(t *testing.T, dir, failure string, name string, args ...string) {
+func inProject(t *testing.T, dir, failure string, name string, args ...string) string {
 	t.Helper()
 
 	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS="+strings.TrimSpace(os.Getenv("GOFLAGS")+" -mod=mod"))
-	if output, err := cmd.CombinedOutput(); err != nil {
+	output, err := cmd.CombinedOutput()
+	if err != nil {
 		t.Fatalf("%s:\n$ %s %s\n%s", failure, name, strings.Join(args, " "), output)
 	}
+	return string(output)
 }

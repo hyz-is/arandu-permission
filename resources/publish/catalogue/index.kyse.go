@@ -65,8 +65,8 @@ type IndexData = permission.CataloguePageData
 	@else
 		<div class="mt-8">
 			{!! components.Empty(components.EmptyProps{
-				Title:   "No permission declared",
-				Message: "The application handed this module an empty catalogue.",
+				Title:   .Labels.T("catalogue.empty_title"),
+				Message: .Labels.T("catalogue.empty_message"),
 			}) !!}
 		</div>
 	@endif

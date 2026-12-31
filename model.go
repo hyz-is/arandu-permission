@@ -341,7 +341,8 @@ func (e Effective) Actions() []security.Action {
 // not own the table people are in -- it owns rows about them -- so a listing here
 // answers "who has this module written something about", which is a different
 // question from "who are the users" and is the only one it can answer honestly.
-// An application that wants names joins these identifiers to its own table.
+// An application that wants names on the screens hands Config.People in, and
+// each page carries the answer beside these rows.
 type MemberRef struct {
 	// UserID is who this is about.
 	UserID string
@@ -352,6 +353,47 @@ type MemberRef struct {
 	// person with forty of them would be forty lines.
 	Direct int
 }
+
+// Person is how the application names somebody: what Config.People answers with
+// for one identifier. Either field may be empty.
+type Person struct {
+	// Name is the person's display name.
+	Name string
+	// Email is their address.
+	Email string
+}
+
+// People is who the identifiers on one screen belong to, keyed by identifier.
+//
+// The nil value names nobody, so a screen drawn without Config.People reads
+// exactly the identifiers it always did.
+type People map[string]Person
+
+// Label is what a person reads in place of an identifier: the name, the e-mail
+// of somebody with no name, or the identifier of somebody nobody named.
+func (p People) Label(userID string) string {
+	person := p[userID]
+	switch {
+	case person.Name != "":
+		return person.Name
+	case person.Email != "":
+		return person.Email
+	default:
+		return userID
+	}
+}
+
+// Detail is the line under Label: the e-mail of somebody whose name is already
+// drawn, and empty otherwise, so nothing is said twice.
+func (p People) Detail(userID string) string {
+	if person := p[userID]; person.Name != "" {
+		return person.Email
+	}
+	return ""
+}
+
+// Named reports whether Label says something other than the identifier.
+func (p People) Named(userID string) bool { return p.Label(userID) != userID }
 
 // MemberQuery is what a listing of people asks for.
 type MemberQuery struct {

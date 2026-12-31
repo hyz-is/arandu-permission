@@ -54,7 +54,9 @@
     "catalogue": {
         "title": "Permissions",
         "lead": "Every permission this application declares, and the groups that carry it.",
-        "nobody": "No group carries this"
+        "nobody": "No group carries this",
+        "empty_title": "No permission declared",
+        "empty_message": "The application handed this module an empty catalogue."
     },
     "matrix": {
         "title": "Groups and permissions",
@@ -86,6 +88,7 @@
         "title": "People",
         "lead": "Everybody this panel has written a row about: in a group, or carrying something in their own right.",
         "all_groups": "Every group",
+        "search_placeholder": "identifier",
         "direct_count": "direct",
         "empty_title": "Nobody yet",
         "empty_message": "No group has a member and nothing has been given to anybody directly.",

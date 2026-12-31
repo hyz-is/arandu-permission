@@ -25,6 +25,40 @@ func groupOptions(groups []permission.GroupRef) []components.SelectOption {
 	return options
 }
 
+// personCell names one person and leads to their screen: the name with the
+// e-mail under it, or the identifier when the application named nobody.
+func personCell(data IndexData, userID string) template.HTML {
+	class := "font-mono text-xs"
+	if data.People.Named(userID) {
+		class = ""
+	}
+	link := components.Link(components.LinkProps{
+		Label: data.People.Label(userID),
+		URL: data.Prefix + "/users/" + userID,
+		Variant: "hover",
+		// The identifying cell leads to the person, and a script that
+		// follows data-row-link makes the whole row do the same.
+		ComponentProps: components.ComponentProps{Class: class, Attrs: components.Attrs{"data-row-link": ""}},
+	})
+	detail := data.People.Detail(userID)
+	if detail == "" {
+		return link
+	}
+	// One block, because on a narrow screen the table lays the children of a
+	// cell side by side.
+	return `<div class="flex min-w-0 flex-col items-start">` + link +
+		template.HTML(`<span class="text-muted-foreground text-xs">` + template.HTMLEscapeString(detail) + `</span></div>`)
+}
+
+// personColumn is what the first column holds: people once the application
+// names them, and identifiers until then.
+func personColumn(data IndexData) string {
+	if len(data.People) > 0 {
+		return data.Labels.T("noun.person_one")
+	}
+	return data.Labels.T("field.identifier")
+}
+
 func membersTable(data IndexData) components.DataTableProps {
 	rows := make([]components.TableRow, 0, len(data.Members))
 	for _, person := range data.Members {
@@ -37,14 +71,7 @@ func membersTable(data IndexData) components.DataTableProps {
 			})))
 		}
 		cells := []components.TableCell{
-			{HTML: components.Link(components.LinkProps{
-				Label: person.UserID,
-				URL: data.Prefix + "/users/" + person.UserID,
-				Variant: "hover",
-				// The identifying cell leads to the person, and a script that
-				// follows data-row-link makes the whole row do the same.
-				ComponentProps: components.ComponentProps{Class: "font-mono text-xs", Attrs: components.Attrs{"data-row-link": ""}},
-			})},
+			{HTML: personCell(data, person.UserID)},
 		}
 		if len(links) > 0 {
 			cells = append(cells, components.TableCell{HTML: template.HTML(strings.Join(links, " · "))})
@@ -91,7 +118,7 @@ func membersTable(data IndexData) components.DataTableProps {
 		URL: data.Prefix + "/users",
 		Caption: data.Labels.T("members.lead"),
 		Columns: []components.TableColumn{
-			{Label: data.Labels.T("field.identifier"), Key: "identifier"},
+			{Label: personColumn(data), Key: "identifier"},
 			{Label: data.Labels.T("noun.group_many"), Key: "groups", Hideable: true},
 			{Label: data.Labels.T("member.direct_title"), Key: "direct", Hideable: true},
 		},
@@ -141,7 +168,7 @@ func membersNextURL(data IndexData) string {
 			{!! components.Label(components.LabelProps{For: "q", Text: .Labels.T("field.search")}) !!}
 			{!! components.Input(components.InputProps{
 				Name: "q", ID: "q", Type: "search", Value: .Search,
-				Placeholder: .Labels.T("control.search_placeholder"),
+				Placeholder: .Labels.T("members.search_placeholder"),
 			}) !!}
 		</div>
 		<div class="min-w-56">
